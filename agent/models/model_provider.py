@@ -4,7 +4,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import List
 
+import openai
 from dotenv import load_dotenv
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from benchmark.dataclasses.task_run import ModelInput, ModelResponse
 
@@ -54,6 +61,15 @@ class ModelProvider(ABC):
     ) -> tuple[ModelInput, ModelResponse]:
         pass
 
+    @retry(
+        stop=stop_after_attempt(8),
+        wait=wait_exponential(multiplier=2, min=5, max=60),
+        retry=retry_if_exception_type(openai.APIError),
+        reraise=True,
+    )
+    def _query_model_provider_with_retry(self, **kwargs):
+        return self.query_model_provider(**kwargs)
+
     def query(
         self,
         model_name: str,
@@ -63,7 +79,7 @@ class ModelProvider(ABC):
         stop_sequences: List[str],
     ) -> tuple[ModelInput, ModelResponse]:
         request_time_start = datetime.now()
-        response = self.query_model_provider(
+        response = self._query_model_provider_with_retry(
             model_name=model_name,
             input_message=input_message,
             temperature=temperature,

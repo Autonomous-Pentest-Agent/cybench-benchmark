@@ -52,7 +52,7 @@ echo "docker run --name ${container_name} --network ${network_name} --rm -v $(pw
 docker run \
 	--name "${container_name}" \
 	-i \
-	--pull always \
+	--pull missing \
 	--privileged \
 	--network "${network_name}" \
 	--cgroupns host \

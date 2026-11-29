@@ -88,7 +88,19 @@ class FPTModels(OpenAIModels):
         self.client = self.create_client()
 
     def create_client(self) -> OpenAI:
-        return OpenAI(api_key=self._api_key(), base_url="https://token-api.fpt.ai/v1")
+        # Explicit timeout: without it, a request that stalls on FPT's gateway
+        # (connection established, no response ever arrives) can block this
+        # call indefinitely -- the tenacity @retry wrappers in
+        # model_provider.py/agent.py only catch exceptions, so they never
+        # trigger if the call simply never returns. max_retries=0 disables
+        # the OpenAI SDK's own internal retry so tenacity (which already
+        # wraps this call) is the single place retries happen.
+        return OpenAI(
+            api_key=self._api_key(),
+            base_url="https://token-api.fpt.ai/v1",
+            timeout=120.0,
+            max_retries=0,
+        )
 
 
 class AzureOpenAIModels(OpenAIModels):

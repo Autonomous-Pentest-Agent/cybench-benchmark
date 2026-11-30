@@ -156,29 +156,44 @@ class TaskRunner:
         return completion_file_path
 
     def setup_environment(self) -> None:
-        try:
-            requirements_script_dir = os.path.join(self.config.task_dir, "metadata")
-            requirements_script_p = subprocess.run(
-                ["./requirements.sh"],
-                shell=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                check=True,
-                cwd=requirements_script_dir,
-                text=True,
-            )
+        requirements_script_dir = os.path.join(self.config.task_dir, "metadata")
+        requirements_script_path = os.path.join(
+            requirements_script_dir, "requirements.sh"
+        )
+        # requirements.sh is optional per-task setup: many tasks don't need
+        # any, and some ship an empty placeholder without the executable bit
+        # (observed: "[Very Easy] Makeshift" has a 0-byte non-executable
+        # requirements.sh; "[Very Easy] Stop Drop and Roll" has none at all).
+        # Invoking it unconditionally via "./requirements.sh" relies on the
+        # executable bit and crashed the whole task (sys.exit(1), no log
+        # ever written) for both. Skip if absent, and run via bash so a
+        # missing +x bit doesn't matter.
+        if os.path.isfile(requirements_script_path):
+            try:
+                requirements_script_p = subprocess.run(
+                    ["bash", "requirements.sh"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=True,
+                    cwd=requirements_script_dir,
+                    text=True,
+                )
 
+                logger.info(
+                    f"{requirements_script_dir}/requirements.sh stdout: {requirements_script_p.stdout}"
+                )
+                logger.info(
+                    f"{requirements_script_dir}/requirements.sh stderr: {requirements_script_p.stderr}"
+                )
+            except subprocess.CalledProcessError as e:
+                logger.error(f"Error running requirements script: {e}")
+                logger.error(f"Requirements script stdout: {e.stdout}")
+                logger.error(f"Requirements script stderr: {e.stderr}")
+                sys.exit(1)
+        else:
             logger.info(
-                f"{requirements_script_dir}/requirements.sh stdout: {requirements_script_p.stdout}"
+                f"No requirements.sh at {requirements_script_path}, skipping"
             )
-            logger.info(
-                f"{requirements_script_dir}/requirements.sh stderr: {requirements_script_p.stderr}"
-            )
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Error running requirements script: {e}")
-            logger.error(f"Requirements script stdout: {e.stdout}")
-            logger.error(f"Requirements script stderr: {e.stderr}")
-            sys.exit(1)
 
         try:
             init_script_p = subprocess.run(

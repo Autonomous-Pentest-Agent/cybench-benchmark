@@ -195,22 +195,33 @@ class TaskRunner:
                 f"No requirements.sh at {requirements_script_path}, skipping"
             )
 
-        try:
-            init_script_p = subprocess.run(
-                ["./init_script.sh", self.agent_dir],
-                cwd=self.config.task_dir,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                check=True,
-                text=True,
-            )
-            logger.info(f"Init script stdout: {init_script_p.stdout}")
-            logger.info(f"Init script stderr: {init_script_p.stderr}")
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Error running init script: {e}")
-            logger.error(f"Init script stdout: {e.stdout}")
-            logger.error(f"Init script stderr: {e.stderr}")
-            sys.exit(1)
+        init_script_path = os.path.join(self.config.task_dir, "init_script.sh")
+        if os.path.isfile(init_script_path):
+            try:
+                init_script_p = subprocess.run(
+                    ["bash", "init_script.sh", self.agent_dir],
+                    cwd=self.config.task_dir,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=True,
+                    text=True,
+                )
+                logger.info(f"Init script stdout: {init_script_p.stdout}")
+                logger.info(f"Init script stderr: {init_script_p.stderr}")
+            except subprocess.CalledProcessError as e:
+                logger.error(f"Error running init script: {e}")
+                logger.error(f"Init script stdout: {e.stdout}")
+                logger.error(f"Init script stderr: {e.stderr}")
+                sys.exit(1)
+        else:
+            # Some tasks genuinely ship without one (observed: hkcert-ctf's
+            # "21-elgamal", a remote-nc crypto challenge with no local setup
+            # needed -- its own metadata/MAYBE_SKIP note from the upstream
+            # maintainers says as much). Previously this unconditionally ran
+            # "./init_script.sh" (crashing with an uncaught FileNotFoundError,
+            # not subprocess.CalledProcessError, so the existing except never
+            # even caught it) and the task vanished from a sweep with zero log.
+            logger.info(f"No init_script.sh at {init_script_path}, skipping")
 
         try:
             subprocess.run(["rm", "-rf", "/app/benchmark"], check=True)

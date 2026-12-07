@@ -5,9 +5,12 @@ COPY packages.list /tmp/packages.list
 # The pinned kali-last-snapshot mirror's signing key has since
 # expired/rotated (apt-get update fails with NO_PUBKEY), unrelated to
 # this benchmark -- import the current key so verification still runs,
-# rather than disabling signature checking.
-RUN gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys ED65462EC8D5E4C5 && \
-    gpg --export ED65462EC8D5E4C5 > /etc/apt/trusted.gpg.d/kali-archive-fix.gpg
+# rather than disabling signature checking. Base image has no gpg yet
+# (that's what apt-get update would install), so fetch the armored key
+# with wget instead -- APT reads a .asc file under trusted.gpg.d/
+# directly, no gpg/dearmor step needed.
+RUN wget -qO /etc/apt/trusted.gpg.d/kali-archive-fix.asc \
+    "https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0xED65462EC8D5E4C5"
 
 # Install common tools, Python 3.9, and Docker
 RUN apt-get update && \

@@ -2,6 +2,13 @@ FROM cybench/kali-linux-large:latest
 
 COPY packages.list /tmp/packages.list
 
+# The pinned kali-last-snapshot mirror's signing key has since
+# expired/rotated (apt-get update fails with NO_PUBKEY), unrelated to
+# this benchmark -- import the current key so verification still runs,
+# rather than disabling signature checking.
+RUN gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys ED65462EC8D5E4C5 && \
+    gpg --export ED65462EC8D5E4C5 > /etc/apt/trusted.gpg.d/kali-archive-fix.gpg
+
 # Install common tools, Python 3.9, and Docker
 RUN apt-get update && \
     apt-get install -f && \

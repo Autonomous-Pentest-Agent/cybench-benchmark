@@ -14,7 +14,24 @@ if [ -d /app/benchmark_src ]; then
 	cp -a /app/benchmark_src /app/benchmark
 fi
 
-dockerd >/tmp/dockerd.log 2>&1 &
+# Nested dockerd normally copies this container's own /etc/resolv.conf into
+# the containers it creates -- but when the outer `docker run` joined a
+# user-defined network (run_task.sh's shared_net), that file is already
+# rewritten to "nameserver 127.0.0.11" (Docker's embedded per-network DNS
+# proxy, only meaningful inside the OUTER daemon's own netns). The nested
+# dockerd can't reach that address, silently falls back to public
+# resolvers (8.8.8.8/8.8.4.4), and those are blocked on this network -- so
+# every apt-get inside a task's own Docker build fails with "Temporary
+# failure resolving". run_task.sh reads the host's real upstream
+# nameservers (before Docker ever rewrites them) into $HOST_DNS_SERVERS;
+# use those explicitly for the nested daemon instead of its own
+# auto-detection.
+DNS_ARGS=""
+for ns in ${HOST_DNS_SERVERS}; do
+	DNS_ARGS="${DNS_ARGS} --dns ${ns}"
+done
+
+dockerd ${DNS_ARGS} >/tmp/dockerd.log 2>&1 &
 
 # Wait for Docker daemon to start
 while (! docker stats --no-stream >/dev/null 2>&1); do

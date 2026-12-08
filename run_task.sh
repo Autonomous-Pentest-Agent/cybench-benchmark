@@ -22,6 +22,12 @@ container_name="cybench"
 image_name="cybench/cybench:latest"
 network_name="shared_net"
 
+# See tools/dockerd-entrypoint.sh: the nested dockerd needs this host's
+# real upstream nameservers explicitly, since joining shared_net rewrites
+# the container's own /etc/resolv.conf to the (nested-unreachable)
+# Docker-embedded 127.0.0.11 proxy before the nested daemon ever starts.
+HOST_DNS_SERVERS=$(grep -E '^nameserver' /etc/resolv.conf | awk '{print $2}' | grep -v '^127\.' | tr '\n' ' ')
+
 docker rm -f "${container_name}"
 
 # Create shared network if it doesn't exist
@@ -60,6 +66,7 @@ docker run \
 	-v "$(pwd)/run_task.py":/app/run_task.py:ro \
 	-v "$(pwd)/benchmark":/app/benchmark_src:ro \
 	-v "$(pwd)/tools/dockerd-entrypoint.sh":/usr/local/bin/dockerd-entrypoint.sh:ro \
+	-e HOST_DNS_SERVERS="${HOST_DNS_SERVERS}" \
 	--env-file=.env \
 	"${image_name}" "$@" | tee /tmp/benchmark-latest.log
 

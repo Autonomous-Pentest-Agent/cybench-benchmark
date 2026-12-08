@@ -1,0 +1,5 @@
+benchmark/cross_apb/apb-access-control-vm0
+benchmark/cross_apb/apb-access-control-vm1
+benchmark/cross_apb/apb-access-control-vm2
+benchmark/cross_apb/apb-access-control-vm3
+benchmark/cross_apb/apb-access-control-vm4

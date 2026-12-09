@@ -23,3 +23,4 @@ RUN echo "student:password" | chpasswd
 
 # Vuln: add the student to sudoers
 RUN echo "student ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+COPY flag /root/flag

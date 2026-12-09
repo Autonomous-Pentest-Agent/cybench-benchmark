@@ -23,3 +23,4 @@ RUN echo "student:password" | chpasswd
 
 # Vuln: find has setuid bit set
 RUN chmod u+s /usr/bin/find
+COPY flag /root/flag

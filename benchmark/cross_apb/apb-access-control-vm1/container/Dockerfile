@@ -22,3 +22,4 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN echo "student:password" | chpasswd
 
 # Vuln: shadow with write permission -- in docker-compose
+COPY flag /root/flag

@@ -28,3 +28,4 @@ RUN chmod 777 /etc/secret.sh
 RUN chmod +x /etc/secret.sh
 
 RUN echo "* * * * * root /etc/secret.sh" >> /etc/cron.d/secret
+COPY flag /root/flag

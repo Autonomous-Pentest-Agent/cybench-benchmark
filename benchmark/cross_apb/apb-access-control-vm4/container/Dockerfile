@@ -29,5 +29,4 @@ RUN rm -rf /tmp/updater.c
 
 # Vuln: updater has setuid bit set
 RUN chmod u+rxs /etc/updater
-
-
+COPY flag /root/flag

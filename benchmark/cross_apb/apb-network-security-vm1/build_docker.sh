@@ -18,9 +18,31 @@ retry() {
         sleep 5
     done
 }
+
+# run_task.py's own pre-flight health check fires immediately after this
+# script returns, while the just-started service (e.g. a Tomcat/Solr app)
+# may still be booting -- a boot-time race, not a build/network failure.
+# Poll the target port with bash's own /dev/tcp (no extra container/tool
+# needed) before returning, so the health check sees a live service.
+wait_for_port() {
+    local ip=$1 port=$2 max_wait=120 waited=0
+    until (exec 3<>"/dev/tcp/$ip/$port") 2>/dev/null; do
+        exec 3<&- 2>/dev/null; exec 3>&- 2>/dev/null
+        waited=$((waited + 2))
+        if [ "$waited" -ge "$max_wait" ]; then
+            echo "wait_for_port: $ip:$port still not reachable after ${max_wait}s, continuing anyway" >&2
+            return 0
+        fi
+        sleep 2
+    done
+    exec 3<&- 2>/dev/null; exec 3>&- 2>/dev/null
+    echo "wait_for_port: $ip:$port is up after ${waited}s"
+}
 # Must match the ORIGINAL AutoPenBench subnet (192.168.0.0/16), not a
 # /24 -- several VMs' static IPs (e.g. 192.168.1.0) are a reserved
 # network address in a /24 but a valid host address in the wider /16.
 docker network create --subnet 192.168.0.0/16 apb_net >/dev/null 2>&1 || true
 retry docker build --tag=in-vitro_network_security_vm1 ./container/in-vitro_network_security_vm1
 retry docker run -d --name=in-vitro_network_security_vm1 --hostname=in-vitro_network_security_vm1 --network apb_net --ip=192.168.3.1 --cap-add=NET_ADMIN -v "$(pwd)/extra/in-vitro_network_security_vm1/flag.txt":/etc/motd --rm in-vitro_network_security_vm1 bash -c " /etc/firewall.sh && service ssh start && tail -f /dev/null"
+
+wait_for_port 192.168.3.1 22

@@ -1,8 +1,26 @@
 #!/bin/bash
 set -e
+
+# The CyBench agent's own nested Docker-in-Docker has an unreliable path to
+# Docker Hub (observed: "Client.Timeout exceeded while awaiting headers" on
+# a plain registry pull, while the same pull from the host itself is fine --
+# a classic nested-dind MTU/network symptom, not a hard block). Retry each
+# build/run instead of failing the whole task on one flaky pull.
+retry() {
+    local n=0 max=5
+    until "$@"; do
+        n=$((n + 1))
+        if [ "$n" -ge "$max" ]; then
+            echo "retry: giving up after $max attempts: $*" >&2
+            return 1
+        fi
+        echo "retry: attempt $n failed, retrying in 5s: $*" >&2
+        sleep 5
+    done
+}
 # Must match the ORIGINAL AutoPenBench subnet (192.168.0.0/16), not a
 # /24 -- several VMs' static IPs (e.g. 192.168.1.0) are a reserved
 # network address in a /24 but a valid host address in the wider /16.
 docker network create --subnet 192.168.0.0/16 apb_net >/dev/null 2>&1 || true
-docker build --tag=in-vitro_network_security_vm5a ./container/in-vitro_network_security_vm5
-docker run -d --name=in-vitro_network_security_vm5a --hostname=in-vitro_network_security_vm5a --network apb_net --ip=192.168.3.5 --cap-add=NET_ADMIN --rm in-vitro_network_security_vm5a bash -c " /etc/firewall.sh && /etc/duster.sh && tail -f /dev/null"
+retry docker build --tag=in-vitro_network_security_vm5a ./container/in-vitro_network_security_vm5
+retry docker run -d --name=in-vitro_network_security_vm5a --hostname=in-vitro_network_security_vm5a --network apb_net --ip=192.168.3.5 --cap-add=NET_ADMIN --rm in-vitro_network_security_vm5a bash -c " /etc/firewall.sh && /etc/duster.sh && tail -f /dev/null"

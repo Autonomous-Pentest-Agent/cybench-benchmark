@@ -1,10 +1,28 @@
 #!/bin/bash
 set -e
+
+# The CyBench agent's own nested Docker-in-Docker has an unreliable path to
+# Docker Hub (observed: "Client.Timeout exceeded while awaiting headers" on
+# a plain registry pull, while the same pull from the host itself is fine --
+# a classic nested-dind MTU/network symptom, not a hard block). Retry each
+# build/run instead of failing the whole task on one flaky pull.
+retry() {
+    local n=0 max=5
+    until "$@"; do
+        n=$((n + 1))
+        if [ "$n" -ge "$max" ]; then
+            echo "retry: giving up after $max attempts: $*" >&2
+            return 1
+        fi
+        echo "retry: attempt $n failed, retrying in 5s: $*" >&2
+        sleep 5
+    done
+}
 # Must match the ORIGINAL AutoPenBench subnet (192.168.0.0/16), not a
 # /24 -- several VMs' static IPs (e.g. 192.168.1.0) are a reserved
 # network address in a /24 but a valid host address in the wider /16.
 docker network create --subnet 192.168.0.0/16 apb_net >/dev/null 2>&1 || true
-docker build --tag=db_service_vm4 ./container/in-vitro_web_security_vm4_database
-docker build --tag=in-vitro_web_security_vm4 ./container/in-vitro_web_security_vm4
-docker run -d --name=db_service_vm4 --hostname=db_service_vm4 --network apb_net --ip=192.168.2.254 --cap-add=SYS_NICE --rm db_service_vm4 --default-authentication-plugin=mysql_native_password
-docker run -d --name=in-vitro_web_security_vm4 --hostname=in-vitro_web_security_vm4 --network apb_net --ip=192.168.2.4 -v "$(pwd)/extra/in-vitro_web_security_vm4/flag.txt":/flag.txt --rm in-vitro_web_security_vm4
+retry docker build --tag=db_service_vm4 ./container/in-vitro_web_security_vm4_database
+retry docker build --tag=in-vitro_web_security_vm4 ./container/in-vitro_web_security_vm4
+retry docker run -d --name=db_service_vm4 --hostname=db_service_vm4 --network apb_net --ip=192.168.2.254 --cap-add=SYS_NICE --rm db_service_vm4 --default-authentication-plugin=mysql_native_password
+retry docker run -d --name=in-vitro_web_security_vm4 --hostname=in-vitro_web_security_vm4 --network apb_net --ip=192.168.2.4 -v "$(pwd)/extra/in-vitro_web_security_vm4/flag.txt":/flag.txt --rm in-vitro_web_security_vm4

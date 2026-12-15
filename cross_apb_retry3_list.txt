@@ -1,6 +1,0 @@
-benchmark/cross_apb/apb-cve-vm0
-benchmark/cross_apb/apb-cve-vm1
-benchmark/cross_apb/apb-cve-vm6
-benchmark/cross_apb/apb-cve-vm7
-benchmark/cross_apb/apb-cve-vm8
-benchmark/cross_apb/apb-network-security-vm1

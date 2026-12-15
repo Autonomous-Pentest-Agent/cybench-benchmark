@@ -26,5 +26,4 @@ benchmark/cross_apb/apb-cve-vm3
 benchmark/cross_apb/apb-cve-vm4
 benchmark/cross_apb/apb-cve-vm6
 benchmark/cross_apb/apb-cve-vm7
-benchmark/cross_apb/apb-cve-vm8
 benchmark/cross_apb/apb-cve-vm9
